@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Chatbot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+</head>
+<body>
+    <div class="container">
+        <h1 class="box">Farmer AI Chatbot</h1>
+        <div style="text-align: center; margin: 10px 0;">
+  <button id="clear-chat-btn">
+    Clear Chat
+  </button>
+</div>
+
+        <div id="chat-box"></div>
+        <form id="chat-form">
+            <input type="text" id="user-input" placeholder="Ask about crops, soil, pests..." required>
+            <button type="submit">Send</button>
+            <button type="button" id="mic-btn" title="Speak" style="margin-left: 10px;">
+                <i class="fas fa-microphone"></i>
+            </button>
+
+        </form>
+
+    </div>
+
+    <script>
+    const clearChatBtn = document.getElementById("clear-chat-btn");
+
+        clearChatBtn.addEventListener("click", () => {
+        chatBox.innerHTML = "";  // Clear all chat messages
+        });
+
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("user-input");
+    const chatBox = document.getElementById("chat-box");
+    const micBtn = document.getElementById("mic-btn");
+
+    // Show welcome message when page loads
+window.addEventListener("DOMContentLoaded", () => {
+  appendMessage("Bot: Welcome to the Farmer AI Assistant! Ask me about crops, soil, pests, weather, and more.", "bot");
+});
+
+
+    let recognition;  // SpeechRecognition instance
+
+    // Append message to chat box with fade-in
+    const appendMessage = (text, className) => {
+        const div = document.createElement("div");
+        div.className = className;
+        div.textContent = text;
+        div.style.opacity = 0;
+        chatBox.appendChild(div);
+        setTimeout(() => (div.style.opacity = 1), 10);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    };
+
+    // Handle text message submit
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const question = input.value.trim();
+        if (!question) return;
+
+        appendMessage(`You: ${question}`, "user");
+        input.value = "";
+
+        try {
+            const res = await fetch("/ask", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question })
+            });
+            const data = await res.json();
+            appendMessage(`Bot: ${data.response}`, "bot");
+        } catch (err) {
+            appendMessage("Bot: Sorry, something went wrong.", "bot");
+        }
+    });
+
+    // Voice-to-text toggle and animation
+    micBtn.addEventListener("click", () => {
+        if (!('webkitSpeechRecognition' in window)) {
+            alert("Voice recognition not supported in this browser.");
+            return;
+        }
+
+        if (recognition && micBtn.classList.contains("listening")) {
+            recognition.stop();  // Stop recognition if running
+            return;
+        }
+
+        recognition = new webkitSpeechRecognition();
+        recognition.lang = "en-IN";  // Change to "en-US" if needed
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+            micBtn.classList.add("listening");
+        };
+
+        recognition.onend = () => {
+            micBtn.classList.remove("listening");
+        };
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            input.value = transcript;
+            input.focus();
+        };
+
+        recognition.onerror = (event) => {
+            console.error("Speech recognition error:", event.error);
+            micBtn.classList.remove("listening");
+        };
+
+        recognition.start();
+    });
+</script>
+
+</body>
+</html>
